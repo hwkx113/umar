@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Школьный Фотоархив — 5 разделов для учительницы</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Подключение шрифта Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Иконки Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tab-content {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(1, minmax(0, 1fr));
+            gap: 1.25rem;
+        }
+        @media (min-width: 640px) {
+            .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (min-width: 1024px) {
+            .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        @media (min-width: 1280px) {
+            .photo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans transition-colors duration-300 min-h-screen flex flex-col">
+
+    <!-- Уведомления -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+    <!-- Шапка сайта -->
+    <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+                <!-- Логотип -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="switchSection('classes')">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-violet-600 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
+                        <i data-lucide="camera" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-lg tracking-tight block leading-none">Школьный Фотоархив</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">Автосохранение фото • 5 разделов</span>
+                    </div>
+                </div>
+
+                <!-- Поиск по подписям -->
+                <div class="relative flex-grow max-w-xs sm:max-w-sm order-3 lg:order-2 w-full lg:w-auto">
+                    <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input
+                        type="text"
+                        id="global-search"
+                        oninput="handleSearchChange(this.value)"
+                        placeholder="Поиск фото по подписям..."
+                        class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                    >
+                    <button
+                        id="clear-search-btn"
+                        onclick="clearSearch()"
+                        class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        title="Очистить поиск"
+                    >
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Резервная копия (JSON) для переноса между устройствами/GitHub и тема -->
+                <div class="flex items-center gap-2 order-2 lg:order-3">
+                    <button
+                        onclick="exportArchiveJSON()"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all"
+                        title="Скачать резервную копию всех фото (data.json) для GitHub или другого ПК"
+                    >
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Скачать архив</span>
+                    </button>
+
+                    <label
+                        class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium transition-all"
+                        title="Восстановить фото из скачанного архива"
+                    >
+                        <i data-lucide="folder-up" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                        <span class="hidden sm:inline">Загрузить архив</span>
+                        <input type="file" id="json-import-input" accept="application/json,.json" class="hidden" onchange="importArchiveJSON(event)">
+                    </label>
+
+                    <button
+                        id="theme-toggle"
+                        class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
+                        title="Переключить светлую/тёмную тему"
+                    >
+                        <i data-lucide="moon" class="w-5 h-5 hidden dark:block"></i>
+                        <i data-lucide="sun" class="w-5 h-5 block dark:hidden"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Навигация по 5 разделам -->
+            <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 border-t border-slate-100 dark:border-slate-800/80" aria-label="Разделы фотоархива">
+                <button onclick="switchSection('classes')" data-section="classes" class="section-tab-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>1. Занятия</span>
+                    <span data-count="classes" class="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+                </button>
+
+                <button onclick="switchSection('lists')" data-section="lists" class="section-tab-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all">
+                    <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                    <span>2. Списки</span>
+                    <span data-count="lists" class="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+                </button>
+
+                <button onclick="switchSection('documents')" data-section="documents" class="section-tab-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all">
+                    <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                    <span>3. Документы</span>
+                    <span data-count="documents" class="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+                </button>
+
+                <button onclick="switchSection('images')" data-section="images" class="section-tab-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all">
+                    <i data-lucide="image" class="w-4 h-4"></i>
+                    <span>4. Картинки</span>
+                    <span data-count="images" class="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+                </button>
+
+                <button onclick="switchSection('school')" data-section="school" class="section-tab-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all">
+                    <i data-lucide="school" class="w-4 h-4"></i>
+                    <span>5. Школа и события</span>
+                    <span data-count="school" class="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div id="sections-wrapper"></div>
+    </main>
+
+    <!-- Подвал -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            <div class="flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+                <span>Все добавленные фото автоматически сохраняются в браузере</span>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap justify-center">
+                <button onclick="switchSection('classes')" class="hover:text-indigo-500 transition-colors">Занятия</button>
+                <span>•</span>
+                <button onclick="switchSection('lists')" class="hover:text-indigo-500 transition-colors">Списки</button>
+                <span>•</span>
+                <button onclick="switchSection('documents')" class="hover:text-indigo-500 transition-colors">Документы</button>
+                <span>•</span>
+                <button onclick="switchSection('images')" class="hover:text-indigo-500 transition-colors">Картинки</button>
+                <span>•</span>
+                <button onclick="switchSection('school')" class="hover:text-indigo-500 transition-colors">Школа и события</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Полноэкранный просмотр фото (Лайтбокс) -->
+    <div id="lightbox" class="fixed inset-0 z-50 bg-black/95 backdrop-blur-md hidden flex-col justify-between p-4 sm:p-6 select-none">
+        <div class="flex items-center justify-between text-white gap-3">
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <span id="lightbox-counter" class="text-xs sm:text-sm font-medium px-3 py-1 rounded-full bg-white/10">1 / 1</span>
+                <span id="lightbox-section-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-600/85">Раздел</span>
+                <span id="lightbox-date" class="text-xs text-slate-300 px-2">Дата</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <a id="lightbox-download" href="#" download="photo.jpg" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors" title="Скачать фотографию">
+                    <i data-lucide="download" class="w-5 h-5"></i>
+                </a>
+                <button onclick="closeLightbox()" class="p-2.5 rounded-xl bg-white/10 hover:bg-rose-600 text-white transition-colors" title="Закрыть (Esc)">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="relative flex-grow flex items-center justify-center my-4 overflow-hidden">
+            <button
+                id="lightbox-prev-btn"
+                onclick="stepLightbox(-1)"
+                class="absolute left-1 sm:left-4 z-10 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white backdrop-blur-sm transition-all"
+                title="Предыдущее фото"
+            >
+                <i data-lucide="chevron-left" class="w-6 h-6"></i>
+            </button>
+
+            <img id="lightbox-img" src="" alt="Просмотр фотографии" class="max-h-[72vh] max-w-[88vw] object-contain rounded-2xl shadow-2xl transition-all duration-200">
+
+            <button
+                id="lightbox-next-btn"
+                onclick="stepLightbox(1)"
+                class="absolute right-1 sm:right-4 z-10 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white backdrop-blur-sm transition-all"
+                title="Следующее фото"
+            >
+                <i data-lucide="chevron-right" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <div class="text-center text-white max-w-2xl mx-auto">
+            <p id="lightbox-caption" class="text-sm sm:text-lg font-medium leading-snug">Подпись к фото</p>
+        </div>
+    </div>
+
+    <!-- Модальное окно редактирования подписи -->
+    <div id="modal-edit-caption" class="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold">Редактировать подпись</h3>
+                <button onclick="closeCaptionModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label for="edit-caption-input" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Подпись к фотографии</label>
+                    <input
+                        type="text"
+                        id="edit-caption-input"
+                        onkeypress="if(event.key==='Enter') saveCaptionEdit()"
+                        placeholder="Введите подпись..."
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button onclick="closeCaptionModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-medium transition-colors">
+                        Отмена
+                    </button>
+                    <button onclick="saveCaptionEdit()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">
+                        Сохранить
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SECTIONS_CONFIG = [
+            {
+                id: 'classes',
+                title: 'Занятия',
+                icon: 'book-open',
+                accent: 'from-blue-600 to-indigo-600',
+                badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+                description: 'Фотографии с уроков, мастер-классов, лабораторных работ и учебных занятий',
+                dropHint: 'Перетащите сюда фото с занятий или нажмите «Добавить фото»'
+            },
+            {
+                id: 'lists',
+                title: 'Списки',
+                icon: 'clipboard-list',
+                accent: 'from-emerald-600 to-teal-600',
+                badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
+                description: 'Фотографии списков, таблиц, графиков дежурств, объявлений и ведомостей',
+                dropHint: 'Перетащите сюда фото списков, графиков или объявлений'
+            },
+            {
+                id: 'documents',
+                title: 'Документы',
+                icon: 'file-check-2',
+                accent: 'from-violet-600 to-purple-600',
+                badgeClass: 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300',
+                description: 'Фотографии справок, бланков, приказов, грамот, заявлений и бумажных документов',
+                dropHint: 'Перетащите сюда фото справок, бланков, грамот и документов'
+            },
+            {
+                id: 'images',
+                title: 'Картинки',
+                icon: 'image',
+                accent: 'from-amber-500 to-orange-600',
+                badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+                description: 'Тематические иллюстрации, стенгазеты, плакаты, карточки и оформление кабинета',
+                dropHint: 'Перетащите сюда картинки, плакаты или макеты стенгазет'
+            },
+            {
+                id: 'school',
+                title: 'Школа и события',
+                icon: 'school',
+                accent: 'from-rose-600 to-pink-600',
+                badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300',
+                description: 'Фотографии школьных мероприятий, праздников, экскурсий, линейки и жизни класса',
+                dropHint: 'Перетащите сюда фото с праздников, экскурсий и школьных событий'
+            }
+        ];
+
+        // --- INDEXEDDB ---
+        const DB_NAME = 'SchoolPhotoArchiveCleanDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'photos';
+        let dbInstance = null;
+
+        function openArchiveDB() {
+            return new Promise((resolve, reject) => {
+                if (dbInstance) return resolve(dbInstance);
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        store.createIndex('section', 'section', { unique: false });
+                    }
+                };
+
+                request.onsuccess = (event) => {
+                    dbInstance = event.target.result;
+                    resolve(dbInstance);
+                };
+
+                request.onerror = () => reject(request.error || new Error('Ошибка IndexedDB'));
+            });
+        }
+
+        async function getAllPhotosFromDB() {
+            const db = await openArchiveDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function putPhotosToDB(photoList) {
+            const db = await openArchiveDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                photoList.forEach(photo => store.put(photo));
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function deletePhotoFromDB(id) {
+            const db = await openArchiveDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.delete(id);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        // --- СОСТОЯНИЕ ---
+        const appState = {
+            activeSection: 'classes',
+            searchQuery: '',
+            photos: [],
+            editingPhotoId: null,
+            lightboxPhotos: [],
+            lightboxIndex: 0
+        };
+
+        // --- ПОСТРОЕНИЕ РАЗДЕЛОВ ---
+        function buildSectionsDOM() {
+            const wrapper = document.getElementById('sections-wrapper');
+            wrapper.innerHTML = SECTIONS_CONFIG.map((sec, idx) => `
+                <section id="section-${sec.id}" class="archive-section ${idx === 0 ? '' : 'hidden'} tab-content">
+                    <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 mb-5 shadow-sm">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div class="flex items-start sm:items-center gap-3.5">
+                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${sec.accent} text-white flex items-center justify-center shadow-md flex-shrink-0">
+                                    <i data-lucide="${sec.icon}" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2.5 flex-wrap">
+                                        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">${idx + 1}. ${sec.title}</h1>
+                                        <span id="section-total-${sec.id}" class="text-xs font-semibold px-2.5 py-1 rounded-full ${sec.badgeClass}">0 фото</span>
+                                    </div>
+                                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">${sec.description}</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2.5 flex-shrink-0">
+                                <label class="cursor-pointer inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-500/20 transition-all transform hover:-translate-y-0.5">
+                                    <i data-lucide="image-plus" class="w-4 h-4"></i>
+                                    <span>Добавить фото</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        class="hidden"
+                                        onchange="handleSectionFileInput(event, '${sec.id}')"
+                                    >
+                                </label>
+                            </div>
+                        </div>
+
+                        <div
+                            id="dropzone-${sec.id}"
+                            ondragenter="onSectionDragOver(event, '${sec.id}')"
+                            ondragover="onSectionDragOver(event, '${sec.id}')"
+                            ondragleave="onSectionDragLeave(event, '${sec.id}')"
+                            ondrop="onSectionDrop(event, '${sec.id}')"
+                            onclick="this.closest('section').querySelector('input[type=file]').click()"
+                            class="mt-4 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-2xl p-3.5 text-center cursor-pointer transition-all bg-slate-50/70 dark:bg-slate-800/40"
+                        >
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2">
+                                <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-500 flex-shrink-0"></i>
+                                <span>${sec.dropHint}</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="grid-${sec.id}" class="photo-grid"></div>
+                </section>
+            `).join('');
+        }
+
+        function switchSection(sectionId) {
+            const valid = SECTIONS_CONFIG.some(s => s.id === sectionId);
+            appState.activeSection = valid ? sectionId : 'classes';
+
+            document.querySelectorAll('.archive-section').forEach(el => {
+                el.classList.toggle('hidden', el.id !== `section-${appState.activeSection}`);
+            });
+
+            document.querySelectorAll('.section-tab-btn').forEach(btn => {
+                const isActive = btn.dataset.section === appState.activeSection;
+                if (isActive) {
+                    btn.className = 'section-tab-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow-sm transition-all';
+                } else {
+                    btn.className = 'section-tab-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-all';
+                }
+            });
+
+            lucide.createIcons();
+        }
+
+        function renderAllSections() {
+            const query = appState.searchQuery.trim().toLowerCase();
+
+            SECTIONS_CONFIG.forEach(sec => {
+                const sectionAll = appState.photos.filter(p => p.section === sec.id);
+                const navBadge = document.querySelector(`.section-tab-btn [data-count="${sec.id}"]`);
+                if (navBadge) navBadge.textContent = sectionAll.length;
+
+                const headerCounter = document.getElementById(`section-total-${sec.id}`);
+                const filtered = query
+                    ? sectionAll.filter(p => (p.caption || '').toLowerCase().includes(query))
+                    : sectionAll;
+
+                if (headerCounter) {
+                    headerCounter.textContent = query
+                        ? `${filtered.length} из ${sectionAll.length} фото`
+                        : `${sectionAll.length} фото`;
+                }
+
+                const grid = document.getElementById(`grid-${sec.id}`);
+                if (!grid) return;
+
+                if (filtered.length === 0) {
+                    grid.innerHTML = `
+                        <div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
+                            <div class="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3">
+                                <i data-lucide="image-plus" class="w-7 h-7"></i>
+                            </div>
+                            <p class="font-semibold text-base text-slate-800 dark:text-slate-100">
+                                ${query ? 'По вашему запросу ничего не найдено' : `В разделе «${sec.title}» пока пусто`}
+                            </p>
+                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                                ${query ? 'Попробуйте изменить текст поиска или очистить строку' : 'Нажмите кнопку «Добавить фото» или перетащите снимки с компьютера или телефона — они сохранятся автоматически.'}
+                            </p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                grid.innerHTML = filtered.map((photo, indexInSection) => `
+                    <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group">
+                        <div
+                            class="relative aspect-[4/3] w-full bg-slate-100 dark:bg-slate-800 overflow-hidden cursor-pointer"
+                            onclick="openSectionLightbox('${sec.id}', ${indexInSection})"
+                        >
+                            <img
+                                src="${photo.dataUrl}"
+                                alt="${escapeHtml(photo.caption || 'Фотография')}"
+                                loading="lazy"
+                                class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-300"
+                            >
+                            <span class="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-md" title="Открыть во весь экран">
+                                <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+
+                        <div class="p-4 flex flex-col justify-between flex-grow gap-3">
+                            <div>
+                                <p class="text-sm font-medium text-slate-800 dark:text-slate-100 leading-snug break-words">
+                                    ${escapeHtml(photo.caption || 'Без подписи')}
+                                </p>
+                                <span class="text-xs text-slate-400 mt-1 block">${escapeHtml(photo.date || '')}</span>
+                            </div>
+
+                            <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                                <button
+                                    onclick="openCaptionModal('${photo.id}')"
+                                    class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-300 text-xs font-medium transition-colors"
+                                    title="Изменить подпись"
+                                >
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    <span>Подпись</span>
+                                </button>
+
+                                <button
+                                    onclick="removePhoto('${photo.id}')"
+                                    class="inline-flex items-center justify-center p-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                                    title="Удалить фотографию"
+                                >
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `).join('');
+            });
+
+            lucide.createIcons();
+        }
+
+        // --- ЗАГРУЗКА ФОТО ---
+        function handleSectionFileInput(event, sectionId) {
+            const files = Array.from(event.target.files || []);
+            if (files.length) ingestPhotoFiles(files, sectionId);
+            event.target.value = '';
+        }
+
+        function onSectionDragOver(event, sectionId) {
+            event.preventDefault();
+            event.stopPropagation();
+            const zone = document.getElementById(`dropzone-${sectionId}`);
+            if (zone) zone.classList.add('border-indigo-500', 'bg-indigo-50/80', 'dark:bg-indigo-950/40');
+        }
+
+        function onSectionDragLeave(event, sectionId) {
+            event.preventDefault();
+            event.stopPropagation();
+            const zone = document.getElementById(`dropzone-${sectionId}`);
+            if (zone) zone.classList.remove('border-indigo-500', 'bg-indigo-50/80', 'dark:bg-indigo-950/40');
+        }
+
+        function onSectionDrop(event, sectionId) {
+            event.preventDefault();
+            event.stopPropagation();
+            onSectionDragLeave(event, sectionId);
+            const files = Array.from(event.dataTransfer?.files || []);
+            if (files.length) ingestPhotoFiles(files, sectionId);
+        }
+
+        function readFileAsCompressedDataUrl(file, maxDimension = 1400, quality = 0.85) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            let { width, height } = img;
+                            if (width > maxDimension || height > maxDimension) {
+                                if (width >= height) {
+                                    height = Math.round((height * maxDimension) / width);
+                                    width = maxDimension;
+                                } else {
+                                    width = Math.round((width * maxDimension) / height);
+                                    height = maxDimension;
+                                }
+                            }
+                            const canvas = document.createElement('canvas');
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, width, height);
+                            const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                            const dataUrl = outType === 'image/png'
+                                ? canvas.toDataURL('image/png')
+                                : canvas.toDataURL('image/jpeg', quality);
+                            resolve(dataUrl);
+                        } catch (err) {
+                            resolve(e.target.result);
+                        }
+                    };
+                    img.onerror = () => resolve(e.target.result);
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => reject(reader.error || new Error('Ошибка чтения файла'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function ingestPhotoFiles(files, sectionId) {
+            const imageFiles = files.filter(f => f.type && f.type.startsWith('image/'));
+            if (!imageFiles.length) {
+                showToast('Выберите изображения (JPG, PNG, WEBP)', 'error');
+                return;
+            }
+
+            const todayStr = new Date().toLocaleDateString('ru-RU');
+            const created = [];
+
+            for (let i = 0; i < imageFiles.length; i++) {
+                const file = imageFiles[i];
+                try {
+                    const dataUrl = await readFileAsCompressedDataUrl(file);
+                    const cleanCaption = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+                    created.push({
+                        id: `photo-${sectionId}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+                        section: sectionId,
+                        caption: cleanCaption || 'Новая фотография',
+                        date: todayStr,
+                        dataUrl
+                    });
+                } catch (err) {
+                    showToast(`Не удалось прочитать файл «${file.name}»`, 'error');
+                }
+            }
+
+            if (created.length > 0) {
+                try {
+                    await putPhotosToDB(created);
+                    appState.photos = [...created, ...appState.photos];
+                    switchSection(sectionId);
+                    renderAllSections();
+                    showToast(`Сохранено фото: ${created.length}`);
+                } catch (err) {
+                    showToast('Ошибка автосохранения', 'error');
+                }
+            }
+        }
+
+        // --- ПОДПИСЬ И УДАЛЕНИЕ ---
+        function openCaptionModal(photoId) {
+            const photo = appState.photos.find(p => p.id === photoId);
+            if (!photo) return;
+            appState.editingPhotoId = photoId;
+            const input = document.getElementById('edit-caption-input');
+            input.value = photo.caption || '';
+            const modal = document.getElementById('modal-edit-caption');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function closeCaptionModal() {
+            appState.editingPhotoId = null;
+            const modal = document.getElementById('modal-edit-caption');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function saveCaptionEdit() {
+            const photoId = appState.editingPhotoId;
+            if (!photoId) return;
+            const newCaption = document.getElementById('edit-caption-input').value.trim() || 'Без подписи';
+            const photo = appState.photos.find(p => p.id === photoId);
+            if (!photo) return;
+
+            photo.caption = newCaption;
+            try {
+                await putPhotosToDB([photo]);
+                closeCaptionModal();
+                renderAllSections();
+                showToast('Подпись сохранена');
+            } catch (err) {
+                showToast('Не удалось сохранить подпись', 'error');
+            }
+        }
+
+        async function removePhoto(photoId) {
+            try {
+                await deletePhotoFromDB(photoId);
+                appState.photos = appState.photos.filter(p => p.id !== photoId);
+                renderAllSections();
+                showToast('Фото удалено');
+            } catch (err) {
+                showToast('Ошибка при удалении', 'error');
+            }
+        }
+
+        // --- ЛАЙТБОКС ---
+        function openSectionLightbox(sectionId, indexInFiltered) {
+            const query = appState.searchQuery.trim().toLowerCase();
+            const list = appState.photos.filter(p => {
+                if (p.section !== sectionId) return false;
+                if (!query) return true;
+                return (p.caption || '').toLowerCase().includes(query);
+            });
+            if (!list.length) return;
+
+            appState.lightboxPhotos = list;
+            appState.lightboxIndex = Math.max(0, Math.min(indexInFiltered, list.length - 1));
+            updateLightboxView();
+
+            const lb = document.getElementById('lightbox');
+            lb.classList.remove('hidden');
+            lb.classList.add('flex');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLightbox() {
+            const lb = document.getElementById('lightbox');
+            lb.classList.add('hidden');
+            lb.classList.remove('flex');
+            document.body.style.overflow = '';
+        }
+
+        function stepLightbox(delta) {
+            const total = appState.lightboxPhotos.length;
+            if (total <= 1) return;
+            appState.lightboxIndex = (appState.lightboxIndex + delta + total) % total;
+            updateLightboxView();
+        }
+
+        function updateLightboxView() {
+            const photo = appState.lightboxPhotos[appState.lightboxIndex];
+            if (!photo) return;
+
+            const secObj = SECTIONS_CONFIG.find(s => s.id === photo.section);
+            document.getElementById('lightbox-img').src = photo.dataUrl;
+            document.getElementById('lightbox-caption').textContent = photo.caption || 'Без подписи';
+            document.getElementById('lightbox-date').textContent = photo.date || '';
+            document.getElementById('lightbox-section-badge').textContent = secObj ? secObj.title : photo.section;
+            document.getElementById('lightbox-counter').textContent = `${appState.lightboxIndex + 1} / ${appState.lightboxPhotos.length}`;
+
+            const dlBtn = document.getElementById('lightbox-download');
+            dlBtn.href = photo.dataUrl;
+            const safeName = (photo.caption || 'photo').replace(/[^a-zа-яё0-9_-]/gi, '_');
+            dlBtn.download = `${safeName}.jpg`;
+
+            const hasMultiple = appState.lightboxPhotos.length > 1;
+            document.getElementById('lightbox-prev-btn').style.display = hasMultiple ? '' : 'none';
+            document.getElementById('lightbox-next-btn').style.display = hasMultiple ? '' : 'none';
+        }
+
+        document.addEventListener('keydown', (e) => {
+            const lb = document.getElementById('lightbox');
+            if (lb && !lb.classList.contains('hidden')) {
+                if (e.key === 'Escape') closeLightbox();
+                if (e.key === 'ArrowLeft') stepLightbox(-1);
+                if (e.key === 'ArrowRight') stepLightbox(1);
+            }
+        });
+
+        // --- ЭКСПОРТ / ИМПОРТ АРХИВА ---
+        function exportArchiveJSON() {
+            if (!appState.photos.length) {
+                showToast('Пока нет фотографий для скачивания', 'error');
+                return;
+            }
+            try {
+                const payload = {
+                    app: 'Школьный Фотоархив',
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    photos: appState.photos
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'data.json';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast('Архив data.json скачан');
+            } catch (err) {
+                showToast('Ошибка при скачивании архива', 'error');
+            }
+        }
+
+        async function importArchiveJSON(event) {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file) return;
+
+            try {
+                const text = await file.text();
+                const parsed = JSON.parse(text);
+                const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.photos) ? parsed.photos : null);
+
+                if (!rawList) {
+                    showToast('Неверный формат файла архива', 'error');
+                    return;
+                }
+
+                const validSectionIds = new Set(SECTIONS_CONFIG.map(s => s.id));
+                const cleaned = rawList
+                    .filter(item => item && typeof item.dataUrl === 'string' && item.dataUrl.length > 0)
+                    .map((item, idx) => ({
+                        id: item.id || `imported-${Date.now()}-${idx}`,
+                        section: validSectionIds.has(item.section) ? item.section : 'images',
+                        caption: String(item.caption || 'Фотография'),
+                        date: String(item.date || new Date().toLocaleDateString('ru-RU')),
+                        dataUrl: item.dataUrl
+                    }));
+
+                if (!cleaned.length) {
+                    showToast('В файле нет фотографий', 'error');
+                    return;
+                }
+
+                await putPhotosToDB(cleaned);
+                appState.photos = await getAllPhotosFromDB();
+                renderAllSections();
+                showToast(`Загружено фото: ${cleaned.length}`);
+            } catch (err) {
+                showToast('Не удалось прочитать файл', 'error');
+            }
+        }
+
+        async function tryAutoLoadRepoDataJson() {
+            try {
+                const resp = await fetch('./data.json', { cache: 'no-store' });
+                if (!resp.ok) return null;
+                const parsed = await resp.json();
+                const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.photos) ? parsed.photos : null);
+                if (!rawList || !rawList.length) return null;
+
+                const validSectionIds = new Set(SECTIONS_CONFIG.map(s => s.id));
+                return rawList
+                    .filter(item => item && typeof item.dataUrl === 'string' && item.dataUrl.length > 0)
+                    .map((item, idx) => ({
+                        id: item.id || `repo-${Date.now()}-${idx}`,
+                        section: validSectionIds.has(item.section) ? item.section : 'images',
+                        caption: String(item.caption || 'Фотография'),
+                        date: String(item.date || new Date().toLocaleDateString('ru-RU')),
+                        dataUrl: item.dataUrl
+                    }));
+            } catch (_) {
+                return null;
+            }
+        }
+
+        // --- ПОИСК, ТЕМА, УВЕДОМЛЕНИЯ ---
+        function handleSearchChange(val) {
+            appState.searchQuery = val || '';
+            const clearBtn = document.getElementById('clear-search-btn');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !appState.searchQuery.trim());
+            renderAllSections();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('global-search');
+            if (input) input.value = '';
+            handleSearchChange('');
+        }
+
+        function initThemeToggle() {
+            const savedTheme = localStorage.getItem('spa_theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+            document.getElementById('theme-toggle').addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+                const isDark = document.documentElement.classList.contains('dark');
+                localStorage.setItem('spa_theme', isDark ? 'dark' : 'light');
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colorClass = type === 'error'
+                ? 'bg-rose-600 text-white'
+                : 'bg-slate-900 dark:bg-indigo-600 text-white';
+            toast.className = `${colorClass} text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-xl transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- СТАРТ ---
+        window.addEventListener('DOMContentLoaded', async () => {
+            initThemeToggle();
+            buildSectionsDOM();
+            switchSection('classes');
+
+            try {
+                let stored = await getAllPhotosFromDB();
+                if (!stored || stored.length === 0) {
+                    const repoPhotos = await tryAutoLoadRepoDataJson();
+                    if (repoPhotos && repoPhotos.length > 0) {
+                        await putPhotosToDB(repoPhotos);
+                        stored = repoPhotos;
+                    } else {
+                        stored = [];
+                    }
+                }
+                appState.photos = stored;
+            } catch (err) {
+                appState.photos = [];
+            }
+
+            renderAllSections();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
